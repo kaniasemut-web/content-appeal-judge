@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ContentAppealJudge — GenLayer demo</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #0b0b12; color: #f4f4f8; }
+  main { max-width: 880px; margin: 0 auto; padding: 48px 20px 80px; }
+  h1 { font-size: 40px; line-height: 1.1; }
+  .card { background: #171724; border: 1px solid #2b2b40; border-radius: 16px; padding: 24px; margin: 20px 0; }
+  label { display: block; margin: 14px 0 6px; font-weight: 600; }
+  input { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; border: 1px solid #3a3a55; background: #0f0f1a; color: inherit; }
+  button { margin-top: 16px; padding: 12px 20px; border: 0; border-radius: 999px; background: #7c5cff; color: white; font-weight: 700; cursor: pointer; }
+  a { color: #b7a6ff; }
+  pre { white-space: pre-wrap; word-break: break-word; background: #0f0f1a; padding: 16px; border-radius: 12px; }
+  .score { font-size: 56px; font-weight: 800; }
+</style>
+</head>
+<body>
+<main>
+  <p>GenLayer Intelligent Contract demo</p>
+  <h1>ContentAppealJudge</h1>
+  <p>Moderation decisions get a transparent appeal: an LLM judges the appeal strictly against the platform's published policy, and GenLayer validators must agree before the verdict is stored on-chain.</p>
+  <div class="card">
+    <h2>Deployed contract</h2>
+    <p><code>0xBfD57087acD6A280e9d737165d7167803aC84Ba0</code></p>
+    <p>Policy: Spam, scams, and harassment are prohibited. Good-faith product reviews, including negative ones, are allowed.</p>
+    <p>
+      <a href="https://explorer-studio.genlayer.com/address/0xBfD57087acD6A280e9d737165d7167803aC84Ba0">Explorer</a> ·
+      <a href="https://github.com/kaniasemut-web/content-appeal-judge">GitHub repository</a> ·
+      <a href="https://studio.genlayer.com/run-debug">Open in GenLayer Studio</a>
+    </p>
+  </div>
+  <div class="card">
+    <h2>Live appeal lookup</h2>
+    <p>This calls <code>get_appeal</code> on the deployed contract from your browser using genlayer-js.</p>
+    <label for="appealId">Appeal ID</label>
+    <input id="appealId" value="a1" />
+    <button id="lookup">Read appeal from contract</button>
+    <div id="result" aria-live="polite"></div>
+  </div>
+  <div class="card">
+    <h2>How outcomes work</h2>
+    <ul>
+      <li>Confidence the original decision was wrong: 70–100 overturned.</li>
+      <li>40–69 escalated to a human reviewer.</li>
+      <li>0–39 upheld.</li>
+    </ul>
+  </div>
+</main>
+<script type="module">
+  const result = document.querySelector('#result');
+  document.querySelector('#lookup').addEventListener('click', async () => {
+    const appealId = document.querySelector('#appealId').value.trim() || 'a1';
+    result.innerHTML = '<p>Calling contract…</p>';
+    try {
+      const { createClient } = await import('https://esm.sh/genlayer-js@latest');
+      const { studionet } = await import('https://esm.sh/genlayer-js@latest/chains');
+      const client = createClient({ chain: studionet });
+      const appeal = await client.readContract({
+        address: '0xBfD57087acD6A280e9d737165d7167803aC84Ba0',
+        functionName: 'get_appeal',
+        args: [appealId],
+      });
+      result.innerHTML = `
+        <p class="score">${appeal.confidence}/100</p>
+        <p><strong>Status:</strong> ${appeal.status}</p>
+        <p><strong>Content:</strong> ${appeal.content}</p>
+        <p><strong>Original decision:</strong> ${appeal.original_decision}</p>
+        <p><strong>Grounds:</strong> ${appeal.grounds}</p>
+        <p><strong>Reasoning:</strong> ${appeal.reasoning}</p>`;
+    } catch (error) {
+      result.innerHTML = `<p>Live call failed in this browser. You can still inspect the contract in the explorer.</p><pre>${String(error)}</pre>`;
+    }
+  });
+</script>
+</body>
+</html>
